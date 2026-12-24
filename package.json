@@ -8,6 +8,7 @@
   "scripts": {
     "start": "npx --yes http-server -p 8080 -c-1 .",
     "check": "node scripts/check.mjs",
+    "check:parity": "node scripts/check-platform-parity.mjs",
     "build:web": "node scripts/build-web.mjs",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",

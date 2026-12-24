@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Rembrandt installer.
 #
-#   curl -fsSL https://raw.githubusercontent.com/thesnarkitecht/rembrandt/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/wbrisenold/rembrandt/main/install.sh | bash
 #       The desktop app.
 #       macOS (Apple silicon or Intel): Rembrandt.app in ~/Applications and a `rembrandt` command,
 #       no administrator password. `rembrandt gui` opens it, `rembrandt update` updates it.
 #       Linux (x86_64 or arm64): Omarchy / Arch get a pacman package, Debian / Ubuntu the .deb,
 #       Fedora / openSUSE the .rpm, anything else the AppImage in your home folder (no root needed).
 #
-#   curl -fsSL https://raw.githubusercontent.com/thesnarkitecht/rembrandt/main/install.sh | bash -s -- --server
+#   curl -fsSL https://raw.githubusercontent.com/wbrisenold/rembrandt/main/install.sh | bash -s -- --server
 #       rembrandt-server on Linux or macOS: Rembrandt in your browser, editing a folder of photos on
 #       this computer. Asks which folder (or pass --photos <folder>), starts at login, and prints the
 #       link to open. Add --lan to reach it from other devices on your network.
@@ -21,7 +21,7 @@
 # Every download is checked against the release's SHA-256 sums.
 set -euo pipefail
 
-REPO="${REMBRANDT_REPO:-thesnarkitecht/rembrandt}"
+REPO="${REMBRANDT_REPO:-wbrisenold/rembrandt}"
 APP="Rembrandt"
 PKG="rembrandt"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"

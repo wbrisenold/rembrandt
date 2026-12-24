@@ -458,7 +458,7 @@ fn urlencoding_decode(s: &str) -> String {
 // or partial download is never installed), installs it and restarts. Progress is polled by the
 // web side.
 
-const REPO: &str = "thesnarkitecht/rembrandt";
+const REPO: &str = "wbrisenold/rembrandt";
 
 #[derive(Clone)]
 struct Pending {

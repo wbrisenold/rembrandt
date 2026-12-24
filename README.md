@@ -1,5 +1,5 @@
 <p align="center"><img src="brand/app-icon.svg" width="128" alt="Rembrandt app icon"></p>
-<p align="center"><a href="https://github.com/thesnarkitecht/rembrandt/stargazers"><img src="https://img.shields.io/github/stars/thesnarkitecht/rembrandt?style=flat&color=c98f4f" alt="GitHub stars"></a> <a href="https://github.com/thesnarkitecht/rembrandt/releases/latest"><img src="https://img.shields.io/github/v/release/thesnarkitecht/rembrandt?color=8a5829" alt="Latest release"></a> <img src="https://img.shields.io/badge/licence-GPL--3.0-6a4019" alt="GPL-3.0"></p>
+<p align="center"><a href="https://github.com/wbrisenold/rembrandt/stargazers"><img src="https://img.shields.io/github/stars/wbrisenold/rembrandt?style=flat&color=c98f4f" alt="GitHub stars"></a> <a href="https://github.com/wbrisenold/rembrandt/releases/latest"><img src="https://img.shields.io/github/v/release/wbrisenold/rembrandt?color=8a5829" alt="Latest release"></a> <img src="https://img.shields.io/github/license/wbrisenold/rembrandt?color=6a4019" alt="GPL-3.0"></p>
 <h1 align="center">Rembrandt</h1>
 <p align="center"><b>Stop paying for Adobe. Flush the incrapification.</b></p>
 <p align="center">A free photo editor for macOS, Windows and Linux.<br>
@@ -49,14 +49,14 @@ No account needed, no subscription, no “we’ve updated our terms” emails.</
 
 | Platform | |
 |---|---|
-| macOS · no admin password | `curl -fsSL https://raw.githubusercontent.com/thesnarkitecht/rembrandt/main/install.sh \| bash` |
-| macOS · Apple silicon | [Rembrandt-macos-arm64.dmg](https://github.com/thesnarkitecht/rembrandt/releases/latest/download/Rembrandt-macos-arm64.dmg) |
-| macOS · Intel | [Rembrandt-macos-x64.dmg](https://github.com/thesnarkitecht/rembrandt/releases/latest/download/Rembrandt-macos-x64.dmg) |
-| Windows · x64 | [Rembrandt-windows-x64-setup.exe](https://github.com/thesnarkitecht/rembrandt/releases/latest/download/Rembrandt-windows-x64-setup.exe) |
-| Windows · ARM | [Rembrandt-windows-arm64-setup.exe](https://github.com/thesnarkitecht/rembrandt/releases/latest/download/Rembrandt-windows-arm64-setup.exe) |
-| Linux · x86_64 / arm64 | `curl -fsSL https://raw.githubusercontent.com/thesnarkitecht/rembrandt/main/install.sh \| bash` |
+| macOS · no admin password | `curl -fsSL https://raw.githubusercontent.com/wbrisenold/rembrandt/main/install.sh \| bash` |
+| macOS · Apple silicon | [Rembrandt-macos-arm64.dmg](https://github.com/wbrisenold/rembrandt/releases/latest/download/Rembrandt-macos-arm64.dmg) |
+| macOS · Intel | [Rembrandt-macos-x64.dmg](https://github.com/wbrisenold/rembrandt/releases/latest/download/Rembrandt-macos-x64.dmg) |
+| Windows · x64 | [Rembrandt-windows-x64-setup.exe](https://github.com/wbrisenold/rembrandt/releases/latest/download/Rembrandt-windows-x64-setup.exe) |
+| Windows · ARM | [Rembrandt-windows-arm64-setup.exe](https://github.com/wbrisenold/rembrandt/releases/latest/download/Rembrandt-windows-arm64-setup.exe) |
+| Linux · x86_64 / arm64 | `curl -fsSL https://raw.githubusercontent.com/wbrisenold/rembrandt/main/install.sh \| bash` |
 
-All files and checksums: [Releases](https://github.com/thesnarkitecht/rembrandt/releases).
+All files and checksums: [Releases](https://github.com/wbrisenold/rembrandt/releases).
 On a Mac the install line puts Rembrandt.app in `~/Applications` without an administrator password
 and adds a `rembrandt` command: `rembrandt gui` opens the app, `rembrandt update` updates it and
 `rembrandt uninstall` removes it. It opens without the "can't verify" prompt.
@@ -68,7 +68,7 @@ Builds aren't code-signed yet: with a downloaded .dmg, use System Settings → P
 Serve Rembrandt from the computer that holds your photos and edit them in any browser:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/thesnarkitecht/rembrandt/main/install.sh | bash -s -- --server
+curl -fsSL https://raw.githubusercontent.com/wbrisenold/rembrandt/main/install.sh | bash -s -- --server
 ```
 
 It asks which photo folder to use, starts at login, and prints a private link. Edits are saved next
@@ -197,7 +197,7 @@ checks it against the published SHA-256 sums, and restarts the server.
 | **Coming from Lightroom** | Imports your catalog (edits, keywords, collections) and your presets (.xmp and .lrtemplate). |
 | **Not here yet** | Print, Book, Slideshow and Map modules, tethered capture on Windows, plugins. |
 | **Licence** | GPL-3.0-or-later. Free to use, study, change and share. |
-| **Found a bug?** | [Open an issue](https://github.com/thesnarkitecht/rembrandt/issues/new/choose) with your version (Settings › About) and how to make it happen. Please don't send photos to be edited. |
+| **Found a bug?** | [Open an issue](https://github.com/wbrisenold/rembrandt/issues/new/choose) with your version (Settings › About) and how to make it happen. Please don't send photos to be edited. |
 
 ## How it compares
 
@@ -251,7 +251,7 @@ checksums and signed build provenance ([SECURITY.md](SECURITY.md)).
 ## Help out
 
 Rembrandt is free and stays free. Star the repo, tell a photographer,
-[report a bug](https://github.com/thesnarkitecht/rembrandt/issues) or send a fix.
+[report a bug](https://github.com/wbrisenold/rembrandt/issues) or send a fix.
 
 ## Build
 

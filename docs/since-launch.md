@@ -5,7 +5,7 @@ Opening a RAW was slow, sliders felt heavy, and the AI tools were slow when they
 the work since then has gone into that. This page covers what changed, what's still rough, and what
 I'd like to hear from you.
 
-The current version is on the [releases page](https://github.com/thesnarkitecht/rembrandt/releases/latest).
+The current version is on the [releases page](https://github.com/wbrisenold/rembrandt/releases/latest).
 The app updates itself from the button in Settings.
 
 ## Faster
@@ -63,7 +63,7 @@ Honest feedback, including "this is worse than X because Y". In particular:
 - Does tethering work with your camera?
 - What's the one thing that stops you from using Rembrandt instead of what you use now?
 
-Open an [issue](https://github.com/thesnarkitecht/rembrandt/issues/new) for any of these. Short ones
+Open an [issue](https://github.com/wbrisenold/rembrandt/issues/new) for any of these. Short ones
 are fine.
 
 Rembrandt is free and open source (GPL), with no account and no tracking.

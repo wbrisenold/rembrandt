@@ -4,7 +4,7 @@
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues for `thesnarkitecht/rembrandt`. See `docs/agents/issue-tracker.md`.
+Issues and specs live in GitHub Issues for `wbrisenold/rembrandt`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

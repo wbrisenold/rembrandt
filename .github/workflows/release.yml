@@ -82,7 +82,7 @@ jobs:
           sha256sum * > SHA256SUMS
           cat SHA256SUMS
       # Signed record that each file was built by this workflow from this commit. Anyone can check a
-      # download with: gh attestation verify <file> --repo thesnarkitecht/rembrandt
+      # download with: gh attestation verify <file> --repo wbrisenold/rembrandt
       - name: Build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
