@@ -16,7 +16,7 @@ computer.
   that built it. With the GitHub CLI:
 
   ```
-  gh attestation verify Rembrandt-windows-x64-setup.exe --repo thesnarkitecht/rembrandt
+  gh attestation verify Rembrandt-windows-x64-setup.exe --repo wbrisenold/rembrandt
   ```
 
 Downloads from GitHub releases are served from GitHub's shared download servers

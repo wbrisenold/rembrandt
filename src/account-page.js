@@ -474,7 +474,7 @@ export function buildAccountPage(app, hooks) {
       el('div', { class: 'about' },
         el('p', {}, el('b', {}, BRAND.name), window.LUMEN_BUILD?.version ? ` ${window.LUMEN_BUILD.version}` : ''),
         el('p', { class: 'hint' }, `© ${new Date().getFullYear()} ${BRAND.company}`),
-        el('p', {}, 'Free software under the GNU General Public License v3 or later: use it, study it, change it and share it. Image processing: ', el('b', {}, BRAND.engine), '. On-device AI: MediaPipe models (Apache-2.0). RAW decoding: LibRaw (LGPL-2.1).'),
+        el('p', {}, 'Free software under the GNU General Public License v3 or later: use it, study it, change it and share it. Image processing: ', el('b', {}, BRAND.engine), '. On-device AI: MediaPipe models (Apache-2.0). RAW decoding: FlashRaw (MIT OR Apache-2.0).'),
         el('p', {}, link(repo, 'Source code'), ' · ', link(`${repo}/releases`, 'Downloads'), ' · ', link(`${repo}/issues`, 'Report a problem'),
           ...(site ? [' · ', link(`${site}/terms.html`, 'Terms of service'), ' · ', link(`${site}/privacy.html`, 'Privacy policy')] : [])),
         el('p', { class: 'hint' }, 'No ads and no tracking. AI features run on your device.'))));

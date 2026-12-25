@@ -1,7 +1,7 @@
 // Photo metadata in and out.
 //
 // Reading: the EXIF block of JPEG (and TIFF-based) files, for the camera, lens, exposure and the time
-// the photo was taken (RAW files get the same from LibRaw).
+// the photo was taken (RAW files get the same from FlashRaw).
 // Writing: exported JPEG, PNG and WebP files carry that metadata again, plus the photographer's name
 // and copyright from Settings, and an sRGB colour profile so colour-managed apps show them as
 // intended. Location (GPS) is never written.

@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const REPO: &str = "thesnarkitecht/rembrandt"; // where releases and the installer come from (REMBRANDT_REPO overrides)
+const REPO: &str = "wbrisenold/rembrandt"; // where releases and the installer come from (REMBRANDT_REPO overrides)
 const MAX_SIDECAR: usize = 4 * 1024 * 1024;
 const MAX_HEADER: usize = 16 * 1024;
 const PHOTO_EXT: &[&str] = &[

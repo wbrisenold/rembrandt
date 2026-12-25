@@ -1,5 +1,5 @@
 // Developed RAW photos kept on disk, so opening a photo again (in this session or a later one) reads
-// its developed pixels instead of running LibRaw again: a few tens of milliseconds from an SSD
+// its developed pixels instead of running FlashRaw again: a few tens of milliseconds from an SSD
 // instead of a second or more of demosaicing.
 //
 // An entry is raw::decode's reply, named by the SHA-256 of the RAW file and the develop settings, in

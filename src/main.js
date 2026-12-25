@@ -54,7 +54,7 @@ import { buildMaskPanel, MaskOverlay, activeMask, removeMask, applyPick, addMask
 import { retouchPasses } from './retouch.js';
 import { hooks as fillHooks, warmInpaint } from './inpaint.js';
 import * as clip from './ai/clip.js';
-import { LOOKS, lookTable, parseCube } from './looks.js';
+import { LOOKS, lookTable, loadBakedLook, parseCube } from './looks.js';
 import { RetouchOverlay, buildRetouchPanel, retouchState, deleteSelected, newSourceForSelected } from './tool-retouch.js';
 import { WarpOverlay, buildWarpPanel, needsFaces, ensureFaces } from './tool-warp.js';
 import { faceShape } from './warp.js';
@@ -2786,7 +2786,17 @@ const lutLoads = new Map();
 function loadLook(eng, p) {
   const key = p?.look?.lut;
   if (!key || eng.hasLut(key)) return null;
-  if (LOOKS[key]) { const t = lookTable(key); eng.setLut(key, t.size, t.data); return null; }
+  if (LOOKS[key]) {
+    const baked = loadBakedLook(key);
+    if (!baked) { const t = lookTable(key); eng.setLut(key, t.size, t.data); return null; }
+    if (!lutLoads.has(key)) {
+      lutLoads.set(key, baked.then((c) => {
+        eng.setLut(key, c.size, c.data);
+        app.requestRender();
+      }).catch((e) => console.warn('look', key, e)).finally(() => lutLoads.delete(key)));
+    }
+    return lutLoads.get(key);
+  }
   if (!lutLoads.has(key)) {
     lutLoads.set(key, catalog.getFile(key).then(async (f) => {
       if (!f) return;

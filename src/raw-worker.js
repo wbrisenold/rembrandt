@@ -1,10 +1,10 @@
-// Web Worker: decodes camera RAW files with LibRaw (compiled to WebAssembly from native/).
+// Web Worker: decodes camera RAW files with FlashRaw (WebAssembly from src/vendor/flashraw),
+// the same Rust decoder as the desktop app's native core (src-tauri/src/raw.rs).
 // Output: full-resolution linear RGBA half-floats for the GPU, plus a small display-referred
 // 8-bit preview for thumbnails, picking and statistics.
-import createModule from './vendor/libraw/lumen-raw.js';
+import { FlashRaw } from './vendor/flashraw/browser.js';
 import { toneFwd, rawLook, rawGain, SCENE_CONTRAST, sceneWhiteGain, SRGB_TO_REC2020 as A, REC2020_TO_SRGB as B } from '../engine/src/color.js';
 
-let modPromise = null;
 let halfLUT = null;
 
 function floatToHalf(v) {
@@ -72,25 +72,69 @@ function preview(src, w, h, gain, long = 1024) {
   return { data: out, w: pw, h: ph };
 }
 
+// Turn sensor-orientation RGB into the upright frame the engine expects (EXIF 1..8).
+function orientU16(src, w, h, o) {
+  if (!(o >= 2 && o <= 8)) return { data: src, w, h };
+  const turn = o >= 5;
+  const tw = turn ? h : w, th = turn ? w : h;
+  const out = new Uint16Array(tw * th * 3);
+  for (let y = 0; y < th; y++) {
+    for (let x = 0; x < tw; x++) {
+      let sx, sy;
+      switch (o) {
+        case 2: sx = w - 1 - x; sy = y; break;
+        case 3: sx = w - 1 - x; sy = h - 1 - y; break;
+        case 4: sx = x; sy = h - 1 - y; break;
+        case 5: sx = y; sy = x; break;
+        case 6: sx = y; sy = h - 1 - x; break;
+        case 7: sx = w - 1 - y; sy = h - 1 - x; break;
+        default: sx = w - 1 - y; sy = x;
+      }
+      const si = (sy * w + sx) * 3, di = (y * tw + x) * 3;
+      out[di] = src[si]; out[di + 1] = src[si + 1]; out[di + 2] = src[si + 2];
+    }
+  }
+  return { data: out, w: tw, h: th };
+}
+
+// EXIF orientation (1..8) -> LibRaw's flip code, as the reply's meta records it.
+const flipCode = (o) => ({ 2: 1, 3: 3, 4: 2, 5: 4, 6: 6, 7: 7, 8: 5 }[o] || 0);
+
+function metaOf(m, w, h) {
+  const ex = m.exposure || {};
+  const b = m.dng?.baselineExposure;
+  const baseline = typeof b === 'number' && b > -20 && b < 20 ? b : 0;
+  const ts = m.captureTime ? Math.round(new Date(m.captureTime).getTime() / 1000) || 0 : 0;
+  return {
+    make: m.camera?.make || '', model: m.camera?.model || '', lens: m.lens?.model || '',
+    iso: ex.iso || 0, shutter: ex.exposureTime || 0, aperture: ex.fNumber || 0, focal: ex.focalLength || 0,
+    timestamp: ts, flip: flipCode(m.orientation), baselineExposure: baseline, width: w, height: h,
+  };
+}
+
 self.onmessage = async ({ data: msg }) => {
-  const { id, buffer, quality = 3, half = 0, preview: wantPreview = true, long = 0 } = msg;
+  const { id, buffer, half = 0, preview: wantPreview = true, long = 0 } = msg;
   const tIn = performance.now();
+  let raw;
   try {
-    const M = await (modPromise ||= createModule());
-    const bytes = new Uint8Array(buffer);
-    const ptr = M._malloc(bytes.length);
-    if (!ptr) throw new Error('Not enough memory to open this file');
-    M.HEAPU8.set(bytes, ptr);
+    raw = await FlashRaw.open(new Uint8Array(buffer));
+    const m = raw.metadata;
     const t0 = performance.now();
-    const r = M._lr_decode(ptr, bytes.length, quality, half);
+    const frame = await raw.decode({
+      output: 'linear-rgb16',
+      demosaic: half ? 'half-size' : 'auto',
+      whiteBalance: 'as-shot',
+      colorSpace: 'srgb',
+      noiseReduction: 'off',
+      highlights: 'reconstruct',
+    });
     const t1 = performance.now();
-    M._free(ptr);
-    if (r !== 0) throw new Error(M.UTF8ToString(M._lr_error(r)));
-    const w = M._lr_width(), h = M._lr_height();
-    const meta = JSON.parse(M.UTF8ToString(M._lr_meta()));
-    const dp = M._lr_data();
-    const src = new Uint16Array(M.HEAPU8.buffer, dp, w * h * 3);
-    // Default brightening (RAW_EV) plus the camera’s DNG baseline exposure.
+    const upright = orientU16(frame.data, frame.width, frame.height, frame.orientation ?? m.orientation);
+    raw.close();
+    raw = null;
+    const { data: src, w, h } = upright;
+    const meta = metaOf(m, w, h);
+    // Default brightening (RAW_EV) plus the camera's DNG baseline exposure.
     const gain = rawGain(meta);
     const pv = wantPreview ? preview(src, w, h, gain) : null;
     const t2 = performance.now();
@@ -116,12 +160,11 @@ self.onmessage = async ({ data: msg }) => {
         out[j] = L[Math.round(r / n)]; out[j + 1] = L[Math.round(g / n)]; out[j + 2] = L[Math.round(b / n)]; out[j + 3] = 0x3c00;
       }
     }
-    M._lr_free();
     meta.decodeMs = Math.round(performance.now() - t0);
-    meta.timing = { setup: Math.round(t0 - tIn), libraw: Math.round(t1 - t0), preview: Math.round(t2 - t1), convert: Math.round(performance.now() - t2) };
+    meta.timing = { setup: Math.round(t0 - tIn), flashraw: Math.round(t1 - t0), preview: Math.round(t2 - t1), convert: Math.round(performance.now() - t2) };
     self.postMessage({ id, ok: true, w: ow, h: oh, meta, gain, data: out, preview: pv }, pv ? [out.buffer, pv.data.buffer] : [out.buffer]);
   } catch (err) {
-    try { (await modPromise)?._lr_free(); } catch { /* ignore */ }
+    try { raw?.close?.(); } catch { /* ignore */ }
     self.postMessage({ id, ok: false, error: String(err?.message || err) });
   }
 };

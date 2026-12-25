@@ -26,6 +26,6 @@ they happen.
 
 Rembrandt doesn't knowingly collect anything from anyone, including children.
 
-Questions: open an issue at https://github.com/thesnarkitecht/rembrandt/issues.
+Questions: open an issue at https://github.com/wbrisenold/rembrandt/issues.
 
 Changes to this policy are published in this file, with its history in the repository.

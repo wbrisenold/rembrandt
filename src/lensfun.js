@@ -83,7 +83,7 @@ function atFocal(list, focal, evalAt) {
 
 const KN = Array.from({ length: 17 }, (_, i) => i / 16);
 
-// A profile for the photo, or null. meta: { make, model, lens, focal, aperture } (LibRaw's).
+// A profile for the photo, or null. meta: { make, model, lens, focal, aperture } (FlashRaw's).
 export async function lensfunProfile(meta) {
   if (!meta?.lens) return null;
   const d = await load();

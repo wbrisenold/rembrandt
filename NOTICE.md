@@ -3,7 +3,7 @@
 | Part | License |
 |---|---|
 | Rembrandt, including `engine/` and `brand/` (everything not listed below) | GNU GPL v3 or later — `LICENSE` |
-| `native/LibRaw/`, `src/vendor/libraw/` | LibRaw, used under LGPL-2.1 (see below) |
+| `src/vendor/flashraw/`, FlashRaw crate (desktop) | FlashRaw 0.7.0, MIT OR Apache-2.0 (see below) |
 | `src/vendor/mediapipe/` | MediaPipe Tasks Vision 1.0.1, Apache-2.0 |
 | `models/*.tflite` | MediaPipe / Google models, Apache-2.0 (see `models/README.md`) |
 | `models/sr-general-x4.bin` | Real-ESRGAN compact general models, BSD-3-Clause (`models/LICENSE-Real-ESRGAN`) |
@@ -12,6 +12,7 @@
 | `models/inpaint-migan.onnx` | MI-GAN inpainting (Picsart AI Research), MIT (`models/LICENSE-MI-GAN`) |
 | `src/vendor/nsfw/` | TensorFlow.js 4.22.0, Apache-2.0; NSFWJS 4.3.0 model, MIT (see `src/vendor/nsfw/README.md`) |
 | `src/fonts/` | Geist, Geist Mono, Antonio and Instrument Serif, SIL Open Font License 1.1 (`src/fonts/OFL.txt`) |
+| `src/negs-looks/`, `src/negs-looks-data.js` | Baked 66³ look tables from Negs / spektrafilm (AGPL-3.0-or-later), Blender AgX data (GPL-3.0-or-later) and the Referent viewing LUT (Cullen Kelly Color); see below |
 
 ## Additional permission: app stores (GPL-3.0 section 7)
 As an additional permission under section 7 of the GNU GPL version 3, you may convey Rembrandt, or a
@@ -20,12 +21,12 @@ of service or distribution add restrictions that would otherwise conflict with t
 the complete corresponding source code stays available under the GPL as the licence requires.
 Contributions are accepted under the same terms, including this permission.
 
-## LibRaw 0.21.4 (CDDL-1.0 or LGPL-2.1)
-© LibRaw LLC. `native/LibRaw/` contains the LibRaw 0.21.4 sources with one fix (`libraw_swab`, in-place byte swapping); `native/build-libraw.sh`
-compiles them with `native/lumen_raw.cpp` into `src/vendor/libraw/lumen-raw.{js,wasm}`.
-Rembrandt uses LibRaw under the terms of the GNU Lesser General Public License 2.1
-(`native/LibRaw/LICENSE.LGPL`), which is compatible with Rembrandt's GPL-3.0-or-later. The LibRaw source code is available at https://www.libraw.org and in
-this distribution under `native/LibRaw/`.
+## FlashRaw 0.7.0 (MIT OR Apache-2.0)
+© FlashRaw contributors (https://github.com/ybouane/flashraw). `src/vendor/flashraw/` holds the
+`flashraw` npm package's browser WebAssembly build (unmodified `dist` files, licences beside
+them). The desktop app compiles the same Rust crate from tag `v0.7.0`. Licensed under either the
+MIT License or the Apache License 2.0 (`src/vendor/flashraw/LICENSE-MIT` and
+`src/vendor/flashraw/LICENSE-APACHE`).
 
 ## MediaPipe Tasks Vision 1.0.1 and models (Apache-2.0)
 © Google LLC. `src/vendor/mediapipe/` holds the unmodified `@mediapipe/tasks-vision` runtime
@@ -43,6 +44,23 @@ JavaScript copies without changing the weights.
 The words box's language model: the Needle 3 WebAssembly engine (`src/vendor/needle/`) and weights
 (`models/needle3.cact`), unmodified, from https://huggingface.co/Cactus-Compute/needle3. Copyright (c)
 2026 Cactus Compute, Inc., licensed under the Apache License 2.0 (`models/LICENSE-Needle`).
+
+## Negs / spektrafilm looks (`src/negs-looks/`, `scripts/bake-negs-looks.mjs`)
+`src/negs-looks/` holds 66³ look tables baked by `scripts/bake-negs-looks.mjs`; `src/negs-looks-data.js` lists them:
+
+- **AgX · Blender Base and AgX · Referent Hue**: a JavaScript port of the output look in
+  [Negs](https://github.com/noahhaasis/negs) (DarkNegs) `crates/spektrafilm-core/src/agx_blender.rs`
+  and `referent.rs`, using Blender v4.5.0's AgX colour-management data (GPL-3.0-or-later) and
+  Cullen Kelly Color's free Referent viewing LUT (`Referent_LogC3_to_Rec709.cube`, 33³, unchanged;
+  <https://cullenkellycolor.com/toolkit/referent>; attribution given, no endorsement claimed).
+- **Portra 400, Pro 400H, Ektar 100, CineStill 800T, Velvia 50, HP5 Plus, Acros 100**: colour and
+  tone tables baked by the Negs / spektrafilm film engine (`spektrafilm export-lut`) from the
+  film and paper profiles in its `data/` folder. Grain, halation and other spatial effects are not
+  in a per-pixel table. Each film look also has a **Referent + film** table: Referent AgX output
+  first, then the film look on top.
+
+Negs is licensed under AGPL-3.0-or-later. The baked tables are data produced with that engine
+and shipped with attribution; check the combined-work terms before redistributing Rembrandt.
 
 ## Published methods used by the Rembrandt Engine
 The engine is an independent implementation of published methods: sRGB (IEC 61966-2-1), ITU-R

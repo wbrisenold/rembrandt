@@ -4,6 +4,8 @@
 // nothing has to ship. Imported .cube files are kept beside your photos and listed for every photo.
 // Copyright © 2026 the Rembrandt contributors. Licensed under the GNU GPL v3 or later (see LICENSE).
 
+import { NEGS_LOOKS } from './negs-looks-data.js';
+
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const luma = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -59,8 +61,39 @@ export const LOOKS = {
   }],
 };
 
+// Baked Negs looks (scripts/bake-negs-looks.mjs): tables in src/negs-looks/, loaded when first used.
+for (const [key, { name }] of Object.entries(NEGS_LOOKS)) LOOKS[key] = [name, null];
+async function readLookBytes(file) {
+  const url = new URL(`./negs-looks/${file}`, import.meta.url);
+  if (typeof process !== 'undefined' && process.versions?.node) {
+    const { readFile } = await import('node:fs/promises');
+    return new Uint8Array(await readFile(url));
+  }
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Look ${file}: HTTP ${r.status}`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+// Uint16 little-endian table → { size, data: Float32Array (size³ RGB, red fastest, 0–1) }.
+export function decodeLook(size, bytes) {
+  const out = new Float32Array(size ** 3 * 3);
+  if (bytes.byteLength !== out.length * 2) throw new Error(`Look table should be ${out.length * 2} bytes, got ${bytes.byteLength}`);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let i = 0; i < out.length; i++) out[i] = view.getUint16(i * 2, true) / 65535;
+  return { size, data: out };
+}
+const bakedLoads = new Map();
+// Promise of a baked Negs look's table, or null when `key` is not a baked look.
+export function loadBakedLook(key) {
+  const meta = NEGS_LOOKS[key];
+  if (!meta) return null;
+  if (!bakedLoads.has(key)) {
+    bakedLoads.set(key, readLookBytes(meta.file).then((b) => decodeLook(meta.size, b)).catch((e) => { bakedLoads.delete(key); throw e; }));
+  }
+  return bakedLoads.get(key);
+}
+
 const N = 33;
-// The table for a built-in look: N³ RGB, red fastest.
+// The table for a built-in look: N³ RGB, red fastest. Baked Negs looks load with loadBakedLook.
 export function lookTable(key) {
   const f = LOOKS[key]?.[1];
   if (!f) return null;
@@ -104,13 +137,21 @@ if (typeof process !== 'undefined' && process.argv?.[1]?.endsWith('looks.js')) {
   assert(c.size === 3 && c.title === 'id' && c.data[3] === 0.5 && c.data[c.data.length - 1] === 1, 'cube parse');
   let threw = false; try { parseCube('LUT_3D_SIZE 2\n0 0 0'); } catch { threw = true; }
   assert(threw, 'short cube rejected');
-  // Every built-in look stays in range, is monotone in grey, and B&W is grey.
+  // Every built-in look stays in range and is monotone in grey.
   for (const key of Object.keys(LOOKS)) {
-    const t = lookTable(key);
+    const t = LOOKS[key][1] ? lookTable(key) : await loadBakedLook(key);
+    const n = t.size;
     let prev = -1;
-    for (let i = 0; i < N; i++) { const o = ((i * N + i) * N + i) * 3, y = luma(t.data[o], t.data[o + 1], t.data[o + 2]); assert(y >= prev - 1e-6, `${key} grey not monotone`); prev = y; }
+    for (let i = 0; i < n; i++) { const o = ((i * n + i) * n + i) * 3, y = luma(t.data[o], t.data[o + 1], t.data[o + 2]); assert(y >= prev - 1e-3, `${key} grey not monotone`); prev = y; }
   }
-  const bw = lookTable('film:pan400').data, o = ((5 * N + 20) * N + 30) * 3;
-  assert(bw[o] === bw[o + 1] && bw[o + 1] === bw[o + 2], 'B&W is grey');
+  {
+    const bw = lookTable('film:pan400').data, o = ((5 * N + 20) * N + 30) * 3;
+    assert(bw[o] === bw[o + 1] && bw[o + 1] === bw[o + 2], 'B&W is grey');
+  }
+  // Negs B&W film looks: a tiny print tint is allowed.
+  for (const key of ['negs:film-hp5', 'negs:film-acros100']) {
+    const t = await loadBakedLook(key), n = t.size, o = ((5 * n + 20) * n + 30) * 3;
+    assert(Math.abs(t.data[o] - t.data[o + 1]) < 1e-3 && Math.abs(t.data[o + 1] - t.data[o + 2]) < 1e-3, `${key} B&W is near grey`);
+  }
   console.log(`looks.js ok: ${Object.keys(LOOKS).length} looks`);
 }

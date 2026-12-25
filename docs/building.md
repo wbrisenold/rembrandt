@@ -36,8 +36,7 @@ Settings live in `~/.config/rembrandt/server.conf` (see `docs/cloud-services.md`
 in `~/.config/rembrandt/access-key`.
 
 ## RAW decoding
-`src/vendor/libraw/` is LibRaw 0.21.4 compiled to WebAssembly; rebuild it with
-`native/build-libraw.sh` (needs Emscripten).
+`src/vendor/flashraw/` is the FlashRaw 0.7.0 npm package's WebAssembly build (`node_modules/flashraw/dist` files copied in). The desktop app compiles the same Rust crate from tag `v0.7.0`.
 
 ## Releases
 Push a tag like `v0.2.0`. `.github/workflows/release.yml` builds the desktop apps for macOS (Apple

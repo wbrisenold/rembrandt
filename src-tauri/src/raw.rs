@@ -1,44 +1,155 @@
-// RAW development in native code: LibRaw (compiled by build.rs) on its own thread, then the
-// conversion to the GPU's half floats and the small display preview on every core. The same result
-// as src/raw-worker.js (the WebAssembly path, kept for browsers): see `decode` for the layout.
+// RAW development in native code: FlashRaw (the Rust RAW decoder) develops on its own threads, then
+// the conversion to the GPU's half floats and the small display preview run on every core. The same
+// result as src/raw-worker.js (the WebAssembly path, kept for browsers): see `decode` for the layout.
 
-use std::ffi::{c_char, c_int, c_uchar, CStr};
 use std::sync::OnceLock;
 
-#[repr(C)]
-struct LrnImage {
-    _p: [u8; 0],
+use flashraw::{
+    ColorSpace, DecodeOptions, Demosaic, FlashRaw, Highlights, NoiseReduction, OutputFormat,
+    WhiteBalanceMode,
+};
+
+/// A developed RAW: upright linear sRGB primaries, 16-bit, the camera's white balance.
+struct Developed {
+    src: Vec<u16>,
+    w: usize,
+    h: usize,
+    meta: String,
 }
 
-extern "C" {
-    fn lrn_decode(buf: *const c_uchar, size: usize, quality: c_int, half: c_int, threads: c_int, flip: c_int, out: *mut *mut LrnImage) -> c_int;
-    fn lrn_free(h: *mut LrnImage);
-    fn lrn_width(h: *const LrnImage) -> c_int;
-    fn lrn_height(h: *const LrnImage) -> c_int;
-    fn lrn_data(h: *const LrnImage) -> *const u16;
-    fn lrn_meta(h: *const LrnImage) -> *const c_char;
-    fn lrn_error(code: c_int) -> *const c_char;
-    fn lrn_thumb(buf: *const c_uchar, size: usize, out: *mut *mut c_uchar, len: *mut usize, flip: *mut c_int) -> c_int;
-    fn lrn_free_bytes(p: *mut c_uchar);
+fn json_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '"' | '\\' => {
+                out.push('\\');
+                out.push(c);
+            }
+            c if (' '..='~').contains(&c) => out.push(c),
+            _ => {}
+        }
+    }
+    out
 }
 
-/// A developed RAW, freed when dropped.
-struct Image(*mut LrnImage);
-impl Drop for Image {
-    fn drop(&mut self) {
-        unsafe { lrn_free(self.0) }
+/// EXIF orientation (1..8) → LibRaw's flip code, as the reply's meta records it.
+fn flip_code(orientation: u16) -> u8 {
+    match orientation {
+        2 => 1,
+        3 => 3,
+        4 => 2,
+        5 => 4,
+        6 => 6,
+        7 => 7,
+        8 => 5,
+        _ => 0,
     }
 }
 
-fn develop(bytes: &[u8], quality: i32, half: bool) -> Result<Image, String> {
-    let mut h: *mut LrnImage = std::ptr::null_mut();
-    // A full-size develop runs in bands on up to six threads (each holds the whole RAW in memory).
-    let threads = threads().min(6) as c_int;
-    let r = unsafe { lrn_decode(bytes.as_ptr(), bytes.len(), quality, half as c_int, threads, -1, &mut h) };
-    if r != 0 || h.is_null() {
-        return Err(unsafe { CStr::from_ptr(lrn_error(r)) }.to_string_lossy().into_owned());
+/// Turn sensor-orientation RGB into the upright frame the engine expects (EXIF 1..8).
+fn orient_u16(src: &[u16], w: usize, h: usize, orientation: u16) -> (Vec<u16>, usize, usize) {
+    if orientation < 2 || orientation > 8 {
+        return (src.to_vec(), w, h);
     }
-    Ok(Image(h))
+    let (tw, th) = if orientation >= 5 { (h, w) } else { (w, h) };
+    let mut out = vec![0u16; tw * th * 3];
+    for y in 0..th {
+        for x in 0..tw {
+            let (sx, sy) = match orientation {
+                2 => (w - 1 - x, y),
+                3 => (w - 1 - x, h - 1 - y),
+                4 => (x, h - 1 - y),
+                5 => (y, x),
+                6 => (y, h - 1 - x),
+                7 => (w - 1 - y, h - 1 - x),
+                _ => (w - 1 - y, x),
+            };
+            let si = (sy * w + sx) * 3;
+            let di = (y * tw + x) * 3;
+            out[di..di + 3].copy_from_slice(&src[si..si + 3]);
+        }
+    }
+    (out, tw, th)
+}
+
+/// Unix seconds from a capture time like `2026-12-13T14:48:56.51-05:00` (0 when absent).
+fn capture_timestamp(s: &str) -> i64 {
+    if s.len() < 19 {
+        return 0;
+    }
+    let num = |r: std::ops::Range<usize>| s.get(r).and_then(|v| v.parse::<i64>().ok());
+    let (Some(y), Some(mo), Some(d), Some(h), Some(mi), Some(se)) =
+        (num(0..4), num(5..7), num(8..10), num(11..13), num(14..16), num(17..19))
+    else {
+        return 0;
+    };
+    // Days since 1970-01-01 (Howard Hinnant's civil calendar).
+    let y2 = if mo <= 2 { y - 1 } else { y };
+    let era = if y2 >= 0 { y2 } else { y2 - 399 } / 400;
+    let yoe = y2 - era * 400;
+    let mp = (mo + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146097 + doe - 719468;
+    let mut t = days * 86400 + h * 3600 + mi * 60 + se;
+    if let Some(p) = s[19..].find(['+', '-']).map(|i| i + 19) {
+        let off = |a: usize, b: usize| s.get(a..b).and_then(|v| v.parse::<i64>().ok());
+        if let (Some(oh), Some(om)) = (off(p + 1, p + 3), off(p + 4, p + 6)) {
+            let secs = oh * 3600 + om * 60;
+            t -= if &s[p..p + 1] == "-" { -secs } else { secs };
+        }
+    }
+    t
+}
+
+fn develop(bytes: &[u8], half: bool) -> Result<Developed, String> {
+    let raw = FlashRaw::open(bytes.to_vec()).map_err(|e| e.to_string())?;
+    let m = raw.metadata();
+    let orientation = m.orientation.exif() as u16;
+    let mut opts = DecodeOptions::new(OutputFormat::LinearRgb16);
+    opts.color_space = ColorSpace::Srgb;
+    opts.white_balance = WhiteBalanceMode::AsShot;
+    opts.demosaic = if half { Demosaic::HalfSize } else { Demosaic::Auto };
+    opts.noise_reduction = NoiseReduction::Off;
+    opts.luma_noise_reduction = 0.0;
+    opts.chroma_noise_reduction = 0.0;
+    opts.highlights = Highlights::Reconstruct;
+    opts.crop = true;
+    let frame = raw.decode(opts).map_err(|e| e.to_string())?;
+    let (w0, h0) = (frame.width() as usize, frame.height() as usize);
+    let px = frame.as_u16().ok_or("FlashRaw returned no 16-bit pixels")?;
+    if px.len() != w0 * h0 * 3 {
+        return Err("FlashRaw returned a short image".into());
+    }
+    let (src, w, h) = orient_u16(px, w0, h0, orientation);
+    let baseline = m
+        .dng
+        .as_ref()
+        .and_then(|d| d.baseline_exposure)
+        .filter(|v| v.is_finite() && *v > -20.0 && *v < 20.0)
+        .unwrap_or(0.0);
+    let timestamp = m.capture_time.as_deref().map(capture_timestamp).unwrap_or(0);
+    let iso = m.exposure.iso.unwrap_or(0);
+    let shutter = m.exposure.exposure_time.unwrap_or(0.0);
+    let aperture = m.exposure.f_number.unwrap_or(0.0);
+    let focal = m.exposure.focal_length.unwrap_or(0.0);
+    let lens = m.lens.model.clone().unwrap_or_default();
+    let meta = format!(
+        "{{\"make\":\"{}\",\"model\":\"{}\",\"lens\":\"{}\",\"iso\":{},\"shutter\":{},\"aperture\":{},\"focal\":{},\"timestamp\":{},\"flip\":{},\"baselineExposure\":{},\"width\":{},\"height\":{}}}",
+        json_str(&m.make),
+        json_str(&m.model),
+        json_str(&lens),
+        iso,
+        shutter,
+        aperture,
+        focal,
+        timestamp,
+        flip_code(orientation),
+        baseline,
+        w,
+        h
+    );
+    Ok(Developed { src, w, h, meta })
 }
 
 // ------------------------------------------------------------------ colour (engine/src/color.js)
@@ -251,14 +362,12 @@ fn preview(src: &[u16], w: usize, h: usize, gain: f64, long: usize) -> (Vec<u8>,
 /// Decodes a RAW file. The reply (see wire::raw_reply): the size, the meta JSON, the preview (RGBA,
 /// 8-bit), then the image (RGBA half floats, linear, no gain).
 /// `long` > 0 box-averages the image to about that long edge (analysis only).
-pub fn decode(bytes: &[u8], quality: i32, half: bool, want_preview: bool, long: usize) -> Result<Vec<u8>, String> {
+pub fn decode(bytes: &[u8], _quality: i32, half: bool, want_preview: bool, long: usize) -> Result<Vec<u8>, String> {
     let c = color();
     let t0 = std::time::Instant::now();
-    let img = develop(bytes, quality, half)?;
-    let t_libraw = t0.elapsed().as_millis();
-    let (w, h) = unsafe { (lrn_width(img.0) as usize, lrn_height(img.0) as usize) };
-    let src = unsafe { std::slice::from_raw_parts(lrn_data(img.0), w * h * 3) };
-    let mut meta = unsafe { CStr::from_ptr(lrn_meta(img.0)) }.to_bytes().to_vec();
+    let Developed { src, w, h, meta } = develop(bytes, half)?;
+    let mut meta = meta.into_bytes();
+    let t_decode = t0.elapsed().as_millis();
     let baseline = std::str::from_utf8(&meta)
         .ok()
         .and_then(|m| m.split("\"baselineExposure\":").nth(1))
@@ -267,14 +376,15 @@ pub fn decode(bytes: &[u8], quality: i32, half: bool, want_preview: bool, long: 
         .filter(|v| *v > -20.0 && *v < 20.0)
         .unwrap_or(0.0);
     let gain = 2f64.powf(RAW_EV + baseline);
+    let src = src.as_slice();
 
     let (pv, pw, ph) = if want_preview { preview(src, w, h, gain, 1024) } else { (Vec::new(), 0, 0) };
     let f = if long > 0 && w.max(h) > long { w.max(h).div_ceil(long) } else { 1 };
     let (ow, oh) = (w / f, h / f);
 
     // Native timings, for the performance report (`meta.timing`).
-    let t_preview = t0.elapsed().as_millis() - t_libraw;
-    let timing = format!(",\"timing\":{{\"libraw\":{t_libraw},\"preview\":{t_preview},\"convert\":CONVERT}}}}");
+    let t_preview = t0.elapsed().as_millis() - t_decode;
+    let timing = format!(",\"timing\":{{\"flashraw\":{t_decode},\"preview\":{t_preview},\"convert\":CONVERT}}}}");
     meta.pop();   // the closing brace
     meta.extend_from_slice(timing.as_bytes());
     let (mut out, at) = crate::wire::raw_reply(ow, oh, pw, ph, &meta, &pv);
@@ -311,7 +421,7 @@ pub fn decode(bytes: &[u8], quality: i32, half: bool, want_preview: bool, long: 
         }
     });
     // The conversion time, written into the space reserved for it (same width, padded with spaces).
-    let t_convert = format!("{:<7}", (t0.elapsed().as_millis() - t_libraw - t_preview).min(9_999_999));
+    let t_convert = format!("{:<7}", (t0.elapsed().as_millis() - t_decode - t_preview).min(9_999_999));
     if let Some(at) = out[24..head].windows(7).position(|w| w == b"CONVERT") {
         out[24 + at..24 + at + 7].copy_from_slice(t_convert.as_bytes());
     }
@@ -323,13 +433,15 @@ pub fn decode(bytes: &[u8], quality: i32, half: bool, want_preview: bool, long: 
 /// 36 MP preview shown on screen decodes a quarter of the pixels or fewer. The reply: see
 /// wire::preview_reply.
 pub fn embedded_preview(bytes: &[u8], long: usize) -> Result<Vec<u8>, String> {
-    let (mut p, mut len, mut flip): (*mut c_uchar, usize, c_int) = (std::ptr::null_mut(), 0, 0);
-    let r = unsafe { lrn_thumb(bytes.as_ptr(), bytes.len(), &mut p, &mut len, &mut flip) };
-    if r != 0 || p.is_null() {
-        return Err(if r == -3 { "no JPEG preview".into() } else { unsafe { CStr::from_ptr(lrn_error(r)) }.to_string_lossy().into_owned() });
-    }
-    let jpeg = unsafe { std::slice::from_raw_parts(p, len) }.to_vec();
-    unsafe { lrn_free_bytes(p) };
+    let raw = FlashRaw::open(bytes.to_vec()).map_err(|e| e.to_string())?;
+    let preview = raw
+        .previews()
+        .iter()
+        .filter(|p| matches!(p.encoding, flashraw::PreviewEncoding::Jpeg))
+        .max_by_key(|p| (p.width as u64 * p.height as u64, p.length))
+        .ok_or("no JPEG preview")?;
+    let jpeg = raw.preview_bytes(preview).map_err(|e| e.to_string())?.to_vec();
+    let flip = flip_code(preview.orientation.exif() as u16);
     let mut dec = jpeg_decoder::Decoder::new(std::io::Cursor::new(&jpeg));
     dec.read_info().map_err(|e| e.to_string())?;
     let info = dec.info().ok_or("unreadable preview")?;
@@ -360,6 +472,24 @@ pub fn embedded_preview(bytes: &[u8], long: usize) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     // RAW files to try, from REMBRANDT_TEST_RAWS (paths separated by ':').
+    #[test]
+    fn raw_decode_develops_a_upright_frame() {
+        let Ok(list) = std::env::var("REMBRANDT_TEST_RAWS") else { return };
+        for path in list.split(':') {
+            let bytes = std::fs::read(path).unwrap();
+            let t = std::time::Instant::now();
+            let out = super::decode(&bytes, 0, false, true, 0).unwrap();
+            let hdr = crate::wire::raw_header(&out).unwrap();
+            let (w, h, pw, ph) = (hdr[0], hdr[1], hdr[2], hdr[3]);
+            println!("{path}: {w}x{h} (+{pw}x{ph} preview) in {} ms", t.elapsed().as_millis());
+            assert!(w > 0 && h > 0 && pw > 0 && ph > 0);
+            // Half size is about half the long edge.
+            let half = super::decode(&bytes, 0, true, false, 0).unwrap();
+            let hh = crate::wire::raw_header(&half).unwrap();
+            assert!(hh[0].max(hh[1]) * 2 <= w.max(h) * 2 && hh[0].max(hh[1]) < w.max(h));
+        }
+    }
+
     #[test]
     fn embedded_preview_decodes_reduced() {
         let Ok(list) = std::env::var("REMBRANDT_TEST_RAWS") else { return };

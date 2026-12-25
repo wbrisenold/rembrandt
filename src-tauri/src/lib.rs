@@ -245,7 +245,7 @@ async fn gpu_benchmark(w: u32, h: u32, frames: u32, wgsl: String, params: Vec<f3
 }
 
 /// Develops a RAW file in native code (see raw.rs). The body is the file; headers carry the options:
-/// x-quality (LibRaw demosaic), x-half (1 = half size), x-preview (1 = also a small preview), x-long
+/// x-quality (ignored; FlashRaw picks its demosaic), x-half (1 = half size), x-preview (1 = also a small preview), x-long
 /// (box-average to about this long edge, 0 = full). Replies with raw::decode's layout.
 #[cfg(desktop)]
 #[tauri::command]
@@ -458,7 +458,7 @@ fn urlencoding_decode(s: &str) -> String {
 // or partial download is never installed), installs it and restarts. Progress is polled by the
 // web side.
 
-const REPO: &str = "thesnarkitecht/rembrandt";
+const REPO: &str = "wbrisenold/rembrandt";
 
 #[derive(Clone)]
 struct Pending {
